@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Isaac Autopsy – Binding of Isaac Save Analyzer (Repentance &amp; Repentance+)</title>
+<meta name="description" content="Free Binding of Isaac save analyzer for Repentance and Repentance+: see what killed you, completion marks, Bestiary stats and what's left to unlock.">
+<meta name="theme-color" content="#ccbebb">
+<link rel="canonical" href="https://oleja32.github.io/isaac-autopsy/">
+<!-- link previews (Discord, Reddit, Steam, X...) -->
+<meta property="og:url" content="https://oleja32.github.io/isaac-autopsy/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Isaac Autopsy">
+<meta property="og:title" content="Isaac Autopsy – Binding of Isaac Save Analyzer">
+<meta property="og:description" content="Free Binding of Isaac save analyzer for Repentance and Repentance+: see what killed you, completion marks, Bestiary stats and what's left to unlock.">
+<meta property="og:image" content="https://oleja32.github.io/isaac-autopsy/assets/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Isaac Autopsy showing what killed you most in a Binding of Isaac save, with tally marks and enemy sprites">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Isaac Autopsy – Binding of Isaac Save Analyzer">
+<meta name="twitter:description" content="Free Binding of Isaac save analyzer for Repentance and Repentance+: see what killed you, completion marks, Bestiary stats and what's left to unlock.">
+<meta name="twitter:image" content="https://oleja32.github.io/isaac-autopsy/assets/preview.jpg">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preload" href="assets/fonts/teammeat-16.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/teammeat-20.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wall" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Isaac <span>Autopsy</span></h1>
+      <span class="eyebrow">Repentance &amp; Repentance+</span>
+    </div>
+    <p class="lede">Isaac Autopsy is a save file analyzer for The Binding of Isaac: Repentance and Repentance+. Open your save file to see which enemies killed you, which ones hit you most, your completion marks, and everything you still haven't unlocked. The file is read in your browser and never uploaded.</p>
+    <div class="loader">
+      <label class="btn" for="file">Open save files</label>
+      <input type="file" id="file" accept=".dat" multiple>
+      <span class="muted">or drop them anywhere on the page - open several saves to add their stats together</span>
+      <span id="status" class="pill sample">Showing an example save</span>
+    </div>
+    <ul id="saves" class="save-list" hidden></ul>
+    <p id="error" class="error" role="alert" hidden></p>
+    <details class="where paper" id="where">
+      <summary>Where is my save file?</summary>
+      <ul>
+        <li>Open the file named <code>rep+persistentgamedata1.dat</code>. The number is the save slot (1, 2 or 3). Repentance saves without the + are named <code>rep_persistentgamedata1.dat</code>.</li>
+        <li>Windows (Steam Cloud on): <code>C:\Program Files (x86)\Steam\userdata\&lt;number&gt;\250900\remote\</code></li>
+        <li>Linux / Steam Deck: <code>~/.local/share/Steam/userdata/&lt;number&gt;/250900/remote/</code></li>
+        <li>macOS: <code>~/Library/Application Support/Steam/userdata/&lt;number&gt;/250900/remote/</code></li>
+        <li>Steam Cloud off: <code>Documents\My Games\Binding of Isaac Repentance+\</code></li>
+        <li>The folder named <code>250900</code> is Isaac's Steam app id. If you have several <code>userdata</code> numbers, pick the one that contains it.</li>
+      </ul>
+    </details>
+  </header>
+
+  <div class="summary-wrap">
+    <div class="tabs save-tabs" data-save-tabs="summary" aria-label="Show progress for"></div>
+    <div class="summary paper" id="summary"></div>
+  </div>
+
+  <section id="morgue-sec">
+    <div class="head">
+      <div>
+        <p class="eyebrow">Bestiary - killed by<span class="multi-only"> - across all saves</span></p>
+        <h2>Cause of death</h2>
+      </div>
+    </div>
+    <div class="morgue">
+      <div class="note diary" id="note"></div>
+      <div class="side paper">
+        <div>
+          <h3>Most lethal per fight</h3>
+          <p class="muted">Deaths per encounter, for enemies you've met at least 5 times.</p>
+          <ol id="lethal"></ol>
+        </div>
+        <div>
+          <h3>Hit you the most</h3>
+          <ol id="hitters"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="head">
+      <div>
+        <p class="eyebrow">Completion marks</p>
+        <h2>Who beat what</h2>
+      </div>
+      <div class="head-side">
+        <div class="tabs save-tabs" data-save-tabs="marks" aria-label="Show progress for"></div>
+        <p id="marks-total" class="num"></p>
+      </div>
+    </div>
+    <div class="paper" id="marks"></div>
+  </section>
+
+  <section>
+    <div class="head">
+      <div>
+        <p class="eyebrow">Bestiary<span class="multi-only"> - across all saves</span></p>
+        <h2>Every enemy you've met</h2>
+      </div>
+      <div class="tools">
+        <input type="search" id="bsearch" placeholder="Search enemies" aria-label="Search enemies">
+        <span class="num" id="bcount"></span>
+      </div>
+    </div>
+    <div class="paper">
+      <div class="table-scroll">
+        <table class="data" id="btable">
+          <thead><tr>
+            <th><button data-k="name">Enemy</button></th>
+            <th><button data-k="seen">Seen</button></th>
+            <th><button data-k="killed">Killed</button></th>
+            <th><button data-k="hit">Hit you</button></th>
+            <th><button data-k="dead">Killed you</button></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="head">
+      <div>
+        <p class="eyebrow">Stat screen<span class="multi-only"> - across all saves</span></p>
+        <h2>Lifetime numbers</h2>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="paper">
+        <h3 style="margin-bottom:0.4rem">Final bosses beaten</h3>
+        <ul class="bars" id="bossbars"></ul>
+      </div>
+      <div id="kv"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="head">
+      <div>
+        <p class="eyebrow">Still to get</p>
+        <h2>What's left</h2>
+      </div>
+      <div class="head-side">
+        <div class="tabs save-tabs" data-save-tabs="todo" aria-label="Show progress for"></div>
+        <div class="tabs" role="tablist" id="tabs">
+          <button role="tab" aria-selected="true" data-t="ach" id="tab-ach">Achievements</button>
+          <button role="tab" aria-selected="false" data-t="items" id="tab-items">Items</button>
+          <button role="tab" aria-selected="false" data-t="chal" id="tab-chal">Challenges</button>
+        </div>
+      </div>
+    </div>
+    <div class="todo paper"><div class="todo-scroll" id="todo" role="tabpanel"></div></div>
+  </section>
+</div>
+
+<div class="drop" id="drop" hidden>Drop the .dat file</div>
+
+<script src="js/data.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/app.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/paper.js"></script>
+</body>
+</html>
