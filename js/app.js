@@ -75,6 +75,27 @@ const portrait = (key, cls = '') => {
   return k ? `<img loading="lazy" decoding="async" class="portrait ${cls}" src="assets/portraits/${k}.png" alt="">` : `<span class="portrait ${cls}"></span>`;
 };
 const headImg = (id) => `<img loading="lazy" decoding="async" class="head-ico" src="assets/heads/${id}.png" alt="">`;
+
+// ---------- unlocks (what completion marks and challenges unlock; from the Isaac wiki via gen_data.py) ----------
+const UNLOCKS = D.unlocks || { marks: { regular: {}, tainted: {} }, challenges: {} };
+const SHOW_UNLOCKS_KEY = 'isaac-autopsy:show-unlocks';
+let showUnlocks = false;
+try { showUnlocks = localStorage.getItem(SHOW_UNLOCKS_KEY) === '1'; } catch (e) { /* storage blocked: default */ }
+// the unlock's own name: the quoted part of '"Lost Baby" has appeared in the basement', else the achievement name
+function unlockName(aid) {
+  const a = D.achievements[aid];
+  if (!a) return `Achievement #${aid}`;
+  const q = /"([^"]+)"/.exec(a[1] || '');
+  return q ? q[1] : (a[0] || a[1]);
+}
+// its icon at 1x; faded when the save doesn't have it yet (have = null: no fading)
+function unlockIcon(aid, have) {
+  const size = (SP.unlocks || {})[aid];
+  const tip = esc(`Unlocks: ${unlockName(aid)}${have === null ? '' : have ? ' (you have it)' : ' (not yet)'}`);
+  const cls = `unlock-ico${have === false ? ' missing' : ''}`;
+  return size ? `<img loading="lazy" decoding="async" class="${cls}" src="assets/unlocks/${aid}.png" width="${size[0]}" height="${size[1]}" alt="${tip}" title="${tip}">`
+    : `<span class="${cls} q" title="${tip}">?</span>`;
+}
 // the game's player type numbers -> co-op menu heads (second halves of a pair use the pair's head)
 const PLAYER_HEADS = ['ISAAC', 'MAGDALENE', 'CAIN', 'JUDAS', 'BLUE_BABY', 'EVE', 'SAMSON', 'AZAZEL', 'LAZARUS', 'EDEN',
   'THE_LOST', 'LAZARUS', 'JUDAS', 'LILITH', 'KEEPER', 'APOLLYON', 'THE_FORGOTTEN', 'THE_FORGOTTEN', 'BETHANY',
@@ -256,7 +277,28 @@ function drawMarks(save) {
   // locked characters get the game's "?" head and a faded row
   const head1 = (p, c) => headImg(!unlocked(p, c) ? 'LOCKED' : allHard(p, c) ? `${p}${c}_blood` : p + c);
   const nameClass = (c) => (!unlocked('', c) ? ' locked' : allHard('', c) ? ' bloody' : '');
-  const body = CHARS.map((c) => `<tr><th scope="row"><span class="who${nameClass(c)}">${head1('', c)}<span class="nm">${esc(CHAR_NAMES[c])}</span></span></th>${markCells('', c)}<td class="t-head" title="Tainted ${esc(CHAR_NAMES[c])}${unlocked('T_', c) ? '' : ' (locked)'}">${head1('T_', c)}</td>${markCells('T_', c)}</tr>`).join('');
+  // "Show unlocks": a row of unlock icons under each character, each under its mark
+  const have = (aid) => !!ach[aid];
+  const regularUnlocks = (c) => {
+    const u = UNLOCKS.marks.regular[c] || {};
+    const cells = MARKS.map(([m]) => {
+      const ids = m === 'GREED_MODE_CLEARED' ? [u.GREED_MODE_CLEARED, u.GREEDIER] : [u[m]];   // Greed and Greedier share a column
+      return `<td>${ids.filter(Boolean).map((a) => unlockIcon(a, have(a))).join('')}</td>`;
+    }).join('');
+    return `${cells}<td class="all-hard">${u.ALL_HARD ? unlockIcon(u.ALL_HARD, have(u.ALL_HARD)) : ''}</td>`;
+  };
+  const taintedUnlocks = (c) => {
+    const groups = (UNLOCKS.marks.tainted[c] || []).map(([marks, a]) => [marks.map((m) => (m === 'GREEDIER' ? 'GREED_MODE_CLEARED' : m)), a]);
+    let cells = '';
+    MARKS.forEach(([m]) => {
+      const g = groups.find(([marks]) => marks.includes(m));
+      if (!g) cells += '<td></td>';
+      else if (g[0][0] === m) cells += `<td colspan="${g[0].length}" class="${g[0].length > 1 ? 'grouped' : ''}">${unlockIcon(g[1], have(g[1]))}</td>`;
+    });
+    return `${cells}<td></td>`;
+  };
+  const unlockRow = (c) => (showUnlocks ? `<tr class="unlock-row"><th></th>${regularUnlocks(c)}<td></td>${taintedUnlocks(c)}</tr>` : '');
+  const body = CHARS.map((c) => `<tr><th scope="row"><span class="who${nameClass(c)}">${head1('', c)}<span class="nm">${esc(CHAR_NAMES[c])}</span></span></th>${markCells('', c)}<td class="t-head" title="Tainted ${esc(CHAR_NAMES[c])}${unlocked('T_', c) ? '' : ' (locked)'}">${head1('T_', c)}</td>${markCells('T_', c)}</tr>${unlockRow(c)}`).join('');
   $('#marks').innerHTML = `<div class="scroll-x"><table class="marks">${head}<tbody>${body}</tbody></table></div>${key}`;
 }
 
@@ -295,6 +337,9 @@ function drawBestiary() {
   const cell = (v, cls = '') => `<td class="${v ? cls : 'zero'}">${fmt(v)}</td>`;
   $('#btable tbody').innerHTML = rows.map((r) => `<tr><td><span class="who">${enemySprite(r.key)}${esc(r.name)}</span></td>${cell(r.seen)}${cell(r.killed)}${cell(r.hit)}${cell(r.dead, 'dead')}</tr>`).join('')
     || '<tr><td colspan="5" class="muted">No enemy matches that search.</td></tr>';
+  // Total row: every enemy, whatever the search shows
+  const sum = (k) => state.rows.reduce((a, r) => a + r[k], 0);
+  $('#btable tfoot').innerHTML = `<tr><th scope="row">Total</th><td>${fmt(sum('seen'))}</td><td>${fmt(sum('killed'))}</td><td>${fmt(sum('hit'))}</td><td class="dead">${fmt(sum('dead'))}</td></tr>`;
   document.querySelectorAll('#btable th button').forEach((b) => {
     if (b.dataset.k === sort) b.setAttribute('aria-sort', dir < 0 ? 'descending' : 'ascending');
     else b.removeAttribute('aria-sort');
@@ -322,7 +367,7 @@ function drawTodo() {
     const has = new Set(SP.items || []);
     el.innerHTML = `<ul class="chal-list">${list.map(([i, n, player, start]) => `<li>
       ${headImg(PLAYER_HEADS[player] || 'ISAAC')}
-      <span class="chal-text"><span>${esc(n)}</span><small>Challenge #${i}</small></span>
+      <span class="chal-text"><span>${esc(n)}</span><small>Challenge #${i}</small>${(UNLOCKS.challenges[i] || []).length ? `<span class="chal-unlock">${UNLOCKS.challenges[i].map((a) => `${unlockIcon(a, null)}<small>Unlocks: ${esc(unlockName(a))}</small>`).join('')}</span>` : ''}</span>
       <span class="chal-items">${start.filter((id) => has.has(id)).map((id) => `<img loading="lazy" decoding="async" src="assets/items/${id}.png" width="32" height="32" alt="" title="${esc(D.items[id] || '')}">`).join('')}</span></li>`).join('')}</ul>`;
   }
 }
@@ -456,3 +501,14 @@ new MutationObserver((list) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 watchSprites(document);
+
+// "Show unlocks" checkbox in the completion marks section (remembered in this browser)
+const unlockBox = $('#show-unlocks');
+if (unlockBox) {
+  unlockBox.checked = showUnlocks;
+  unlockBox.addEventListener('change', () => {
+    showUnlocks = unlockBox.checked;
+    try { localStorage.setItem(SHOW_UNLOCKS_KEY, showUnlocks ? '1' : '0'); } catch (e) { /* storage blocked */ }
+    render();
+  });
+}

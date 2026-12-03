@@ -224,6 +224,18 @@ table.marks .who.locked { color: var(--ink-soft); opacity: 0.6; }
 table.marks td.c.locked img.mk { opacity: 0.06; }
 table.marks td.sum.locked { opacity: 0.7; letter-spacing: -1px; }
 table.marks td.sum { color: var(--ink-soft); padding-left: 0.2rem; min-width: 2.6rem; white-space: nowrap; font-family: var(--font-small); font-size: 12px; }
+/* "Show unlocks": icons under each mark, faded when you don't have the unlock yet */
+table.marks tr.unlock-row td { height: auto; padding: 0 0 6px; text-align: center; vertical-align: top; }
+table.marks tr.unlock-row td.grouped { background: linear-gradient(to right, var(--rule) 50%, transparent 0) center 4px / 8px 2px repeat-x; }
+table.marks tr.unlock-row td.grouped .unlock-ico { background: var(--paper); padding: 0 2px; }
+.unlock-ico { display: block; margin: 0 auto; image-rendering: pixelated; max-width: none; }
+.unlock-ico + .unlock-ico { margin-top: 2px; }
+.unlock-ico.missing { opacity: 0.3; }
+.unlock-ico.q { font-family: var(--font-small); font-size: 12px; color: var(--ink-soft); }
+.chal-unlock { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 0.2rem; }
+.chal-unlock .unlock-ico { display: inline-block; margin: 0; }
+.chal-unlock small { margin-right: 0.6rem; }
+
 /* key under the table: each mark's icon and boss */
 .mark-key { list-style: none; margin: 0.75rem 0.5rem 0; padding: 0.75rem 0 0; border-top: 2px dashed var(--rule);
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.35rem 1rem; }
@@ -240,6 +252,11 @@ table.marks td.sum { color: var(--ink-soft); padding-left: 0.2rem; min-width: 2.
 .tools input[type="search"]::placeholder { color: var(--ink-soft); }
 .table-scroll { max-height: 540px; overflow: auto; }
 table.data { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+/* Total row, pinned to the bottom of the scrolling table like the header is to the top */
+table.data tfoot th, table.data tfoot td { position: sticky; top: auto; bottom: 0; z-index: 1; border: 0;
+  /* the dashed line is part of the background, because a pinned cell's border stays behind with the table */
+  background: linear-gradient(to right, var(--ink-soft) 50%, transparent 0) top left / 12px 2px repeat-x, var(--paper); padding: 0.45rem 0.85rem; font-family: var(--font-head); font-size: 20px; text-align: right; }
+table.data tfoot th { text-align: left; font-weight: 400; color: var(--ink); }
 table.data th { position: sticky; top: 0; background: var(--paper); text-align: right; font-weight: 400; z-index: 1; border-bottom: 2px dashed var(--ink-soft); }
 table.data th:first-child, table.data td:first-child { text-align: left; }
 table.data th button { background: none; border: 0; cursor: pointer; padding: 0.4rem 0.85rem; width: 100%; text-align: inherit; color: var(--ink-soft); }
@@ -248,7 +265,7 @@ table.data td .who { display: flex; }
 table.data td { vertical-align: middle; padding: 0.2rem 0.85rem; border-top: 2px dashed var(--rule); text-align: right; }
 table.data td.zero { color: #a3989a; }
 table.data td.dead { color: var(--blood); }
-table.data tr:hover td { background: rgba(55, 43, 45, 0.05); }
+table.data tbody tr:hover td { background: rgba(55, 43, 45, 0.05); }
 
 /* ---------- lifetime numbers ---------- */
 .stats-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr); gap: 1.5rem; align-items: start; }
