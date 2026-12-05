@@ -59,8 +59,10 @@ function strip(dir, key, meta, box) {
   if (s >= 1) s = Math.floor(s);
   const W = +(w * s).toFixed(2), H = +(h * s).toFixed(2);
   const style = `--w:${W}px;--h:${H}px;--n:${n};--d:${(n / fps / ANIM_SPEED).toFixed(2)}s`;
+  // strips too long for WebP (over 16383 px, only Mother's) stay PNG; see isaac-autopsy-tools/optimize_images.py
+  const ext = Math.max(n * w, h) > 16383 ? 'png' : 'webp';
   // the image is set once the sprite scrolls near the screen (see "sprites on screen" below)
-  return `<span class="ico" style="--box:${box}px"><span class="spr${n > 1 ? ' anim' : ''}${s >= 1 ? ' px' : ''}" style="${style}" data-bg="assets/${dir}/${key}.png"></span></span>`;
+  return `<span class="ico" style="--box:${box}px"><span class="spr${n > 1 ? ' anim' : ''}${s >= 1 ? ' px' : ''}" style="${style}" data-bg="assets/${dir}/${key}.${ext}"></span></span>`;
 }
 const enemySprite = (key, box = 40) => {
   const k = findKey(key, (x) => x in SP.sprites);
@@ -72,9 +74,9 @@ const statIcon = (name, box = 32) => (INK.has(name)
   : strip('stats', name, SP.stats[name], box));
 const portrait = (key, cls = '') => {
   const k = findKey(key, (x) => PORTRAITS.has(x));
-  return k ? `<img loading="lazy" decoding="async" class="portrait ${cls}" src="assets/portraits/${k}.png" alt="">` : `<span class="portrait ${cls}"></span>`;
+  return k ? `<img loading="lazy" decoding="async" class="portrait ${cls}" src="assets/portraits/${k}.webp" alt="">` : `<span class="portrait ${cls}"></span>`;
 };
-const headImg = (id) => `<img loading="lazy" decoding="async" class="head-ico" src="assets/heads/${id}.png" alt="">`;
+const headImg = (id) => `<img loading="lazy" decoding="async" class="head-ico" src="assets/heads/${id}.webp" alt="">`;
 
 // ---------- unlocks (what completion marks and challenges unlock; from the Isaac wiki via gen_data.py) ----------
 const UNLOCKS = D.unlocks || { marks: { regular: {}, tainted: {} }, challenges: {} };
@@ -88,12 +90,13 @@ function unlockName(aid) {
   const q = /"([^"]+)"/.exec(a[1] || '');
   return q ? q[1] : (a[0] || a[1]);
 }
-// its icon at 1x; faded when the save doesn't have it yet (have = null: no fading)
-function unlockIcon(aid, have) {
+// its icon at 1x; faded when the save doesn't have it yet (have = null: no fading). eager: load it right away
+// even while hidden (the marks table's unlock rows), so it is ready the moment it is shown
+function unlockIcon(aid, have, eager = false) {
   const size = (SP.unlocks || {})[aid];
   const tip = esc(`Unlocks: ${unlockName(aid)}${have === null ? '' : have ? ' (you have it)' : ' (not yet)'}`);
   const cls = `unlock-ico${have === false ? ' missing' : ''}`;
-  return size ? `<img loading="lazy" decoding="async" class="${cls}" src="assets/unlocks/${aid}.png" width="${size[0]}" height="${size[1]}" alt="${tip}" title="${tip}">`
+  return size ? `<img${eager ? '' : ' loading="lazy" decoding="async"'} class="${cls}" src="assets/unlocks/${aid}.webp" width="${size[0]}" height="${size[1]}" alt="${tip}" title="${tip}">`
     : `<span class="${cls} q" title="${tip}">?</span>`;
 }
 // the game's player type numbers -> co-op menu heads (second halves of a pair use the pair's head)
@@ -111,7 +114,7 @@ const ALL_MARKS_KEY = 'isaac-autopsy:all-marks';
 let showAllMarks = false;
 try { showAllMarks = localStorage.getItem(ALL_MARKS_KEY) === '1'; } catch (e) { /* storage blocked: default */ }
 function tallyMarks(n) {
-  const img = (k) => `<img loading="lazy" decoding="async" src="assets/theme/tally-${k}.png" width="${TALLY_W[k] * 2}" height="34" alt="">`;
+  const img = (k) => `<img loading="lazy" decoding="async" src="assets/theme/tally-${k}.webp" width="${TALLY_W[k] * 2}" height="34" alt="">`;
   const groups = Math.floor(n / 5);
   const rest = n % 5 ? img(n % 5) : '';
   if (n > 20 && !showAllMarks) return `${img(5)}<span class="tally-x">\u00d7${groups}</span>${rest}`;
@@ -251,7 +254,7 @@ function drawMarks(save) {
   $('#marks').dataset.blood = marksAll > 0 && marksHard === marksAll ? '1' : '0';
   // one row per character: regular marks, then the tainted version's marks
   const head = `<thead><tr><th></th><th colspan="${MARKS.length}" class="grp">Characters</th><th></th><th></th><th colspan="${MARKS.length}" class="grp">Tainted</th><th></th></tr></thead>`;
-  const key = `<ul class="mark-key">${MARKS.map(([m, l]) => `<li><img loading="lazy" decoding="async" class="mk" src="assets/marks/${m}_n.png" alt="">${l}</li>`).join('')}</ul>`;
+  const key = `<ul class="mark-key">${MARKS.map(([m, l]) => `<li><img loading="lazy" decoding="async" class="mk" src="assets/marks/${m}_n.webp" alt="">${l}</li>`).join('')}</ul>`;
   // a character is unlocked by its achievement (Isaac always is); tainted ones are achievements 474-490
   const UNLOCK = { MAGDALENE: 1, CAIN: 2, JUDAS: 3, BLUE_BABY: 32, EVE: 42, SAMSON: 67, AZAZEL: 79, LAZARUS: 80, EDEN: 81,
     THE_LOST: 82, LILITH: 199, KEEPER: 251, APOLLYON: 340, THE_FORGOTTEN: 390, BETHANY: 404, JACOB_AND_ESAU: 405 };
@@ -267,7 +270,7 @@ function drawMarks(save) {
       // saves store marks as bit flags: 1 = normal, 2 = hard (so a hard mark is usually 3)
       const hard = (v & 2) !== 0;
       const word = hard ? (greed ? 'Greedier' : 'Hard') : v ? (greed ? 'Greed' : 'Normal') : 'Not done';
-      const img = `<img loading="lazy" decoding="async" class="mk${v ? '' : ' ghost'}" src="assets/marks/${m}_${hard ? 'h' : 'n'}.png" alt="${esc(`${ml}: ${word}`)}">`;
+      const img = `<img loading="lazy" decoding="async" class="mk${v ? '' : ' ghost'}" src="assets/marks/${m}_${hard ? 'h' : 'n'}.webp" alt="${esc(`${ml}: ${word}`)}">`;
       return `<td class="c${locked ? ' locked' : ''}" title="${esc(`${p ? 'Tainted ' : ''}${CHAR_NAMES[c]} - ${ml}: ${locked ? 'Locked' : word}`)}">${img}</td>`;
     }).join('');
     return `${cells}<td class="sum${locked ? ' locked' : ''}">${locked ? 'locked' : `${n}/${MARKS.length}`}</td>`;
@@ -283,9 +286,9 @@ function drawMarks(save) {
     const u = UNLOCKS.marks.regular[c] || {};
     const cells = MARKS.map(([m]) => {
       const ids = m === 'GREED_MODE_CLEARED' ? [u.GREED_MODE_CLEARED, u.GREEDIER] : [u[m]];   // Greed and Greedier share a column
-      return `<td>${ids.filter(Boolean).map((a) => unlockIcon(a, have(a))).join('')}</td>`;
+      return `<td><div class="u">${ids.filter(Boolean).map((a) => unlockIcon(a, have(a), true)).join('')}</div></td>`;
     }).join('');
-    return `${cells}<td class="all-hard">${u.ALL_HARD ? unlockIcon(u.ALL_HARD, have(u.ALL_HARD)) : ''}</td>`;
+    return `${cells}<td class="all-hard">${u.ALL_HARD ? `<div class="u">${unlockIcon(u.ALL_HARD, have(u.ALL_HARD), true)}</div>` : ''}</td>`;
   };
   const taintedUnlocks = (c) => {
     const groups = (UNLOCKS.marks.tainted[c] || []).map(([marks, a]) => [marks.map((m) => (m === 'GREEDIER' ? 'GREED_MODE_CLEARED' : m)), a]);
@@ -293,12 +296,14 @@ function drawMarks(save) {
     MARKS.forEach(([m]) => {
       const g = groups.find(([marks]) => marks.includes(m));
       if (!g) cells += '<td></td>';
-      else if (g[0][0] === m) cells += `<td colspan="${g[0].length}" class="${g[0].length > 1 ? 'grouped' : ''}">${unlockIcon(g[1], have(g[1]))}</td>`;
+      else if (g[0][0] === m) cells += `<td colspan="${g[0].length}" class="${g[0].length > 1 ? 'grouped' : ''}"><div class="u">${unlockIcon(g[1], have(g[1]), true)}</div></td>`;
     });
     return `${cells}<td></td>`;
   };
-  const unlockRow = (c) => (showUnlocks ? `<tr class="unlock-row"><th></th>${regularUnlocks(c)}<td></td>${taintedUnlocks(c)}</tr>` : '');
+  // always in the table, hidden unless "Show unlocks" is ticked (ticking it only flips a class, nothing is redrawn)
+  const unlockRow = (c) => `<tr class="unlock-row"><th></th>${regularUnlocks(c)}<td></td>${taintedUnlocks(c)}</tr>`;
   const body = CHARS.map((c) => `<tr><th scope="row"><span class="who${nameClass(c)}">${head1('', c)}<span class="nm">${esc(CHAR_NAMES[c])}</span></span></th>${markCells('', c)}<td class="t-head" title="Tainted ${esc(CHAR_NAMES[c])}${unlocked('T_', c) ? '' : ' (locked)'}">${head1('T_', c)}</td>${markCells('T_', c)}</tr>${unlockRow(c)}`).join('');
+  $('#marks').classList.toggle('show-unlocks', showUnlocks);
   $('#marks').innerHTML = `<div class="scroll-x"><table class="marks">${head}<tbody>${body}</tbody></table></div>${key}`;
 }
 
@@ -306,7 +311,7 @@ function drawMarks(save) {
 function drawLifetime(all) {
   // Boss Rush has no boss sprite, so it gets its hard completion mark (the red star)
   const bossIcon = (k) => (BOSS_SPRITES[k] ? enemySprite(BOSS_SPRITES[k], 44)
-    : `<span class="ico" style="--box:44px"><img loading="lazy" decoding="async" class="mk" src="assets/marks/BOSSRUSH_CLEARED_h.png" alt=""></span>`);
+    : `<span class="ico" style="--box:44px"><img loading="lazy" decoding="async" class="mk" src="assets/marks/BOSSRUSH_CLEARED_h.webp" alt=""></span>`);
   const bossRows = BOSSES.map(([k, l]) => [l, C(all, k), bossIcon(k)]);
   $('#bossbars').innerHTML = bars(bossRows, Math.max(1, ...bossRows.map((r) => r[1])), (l, v) => `${l}: ${v}`, 'boss');
   // two independent columns (Runs + Wreckage, Deals + Consumables) so a short sheet doesn't leave a gap
@@ -356,19 +361,19 @@ function drawTodo() {
     // each achievement with the drawing from its unlock popup, at 1x like the game draws it
     const drawn = SP.achievements || {};
     el.innerHTML = `<ul class="ach-list">${list.map(([id, name, text, cond]) => `<li>
-      <span class="ach-art">${drawn[id] ? `<img loading="lazy" decoding="async" src="assets/achievements/${id}.png" width="${drawn[id][0]}" height="${drawn[id][1]}" alt="">` : ''}</span>
+      <span class="ach-art">${drawn[id] ? `<img loading="lazy" decoding="async" src="assets/achievements/${id}.webp" width="${drawn[id][0]}" height="${drawn[id][1]}" alt="">` : ''}</span>
       <span class="ach-text"><span>${esc(text || name)}</span>${cond ? `<small>${esc(cond.charAt(0).toUpperCase() + cond.slice(1))}</small>` : ''}</span></li>`).join('')}</ul>`;
   } else if (todo.tab === 'items') {
     // a grid of item cells, each with its sprite at 2x
     const has = new Set(SP.items || []);
-    el.innerHTML = `<ul class="item-grid">${list.map(([id, n]) => `<li>${has.has(id) ? `<img loading="lazy" decoding="async" src="assets/items/${id}.png" width="64" height="64" alt="">` : '<span class="item-blank"></span>'}<span>${esc(n)}</span></li>`).join('')}</ul>`;
+    el.innerHTML = `<ul class="item-grid">${list.map(([id, n]) => `<li>${has.has(id) ? `<img loading="lazy" decoding="async" src="assets/items/${id}.webp" width="64" height="64" alt="">` : '<span class="item-blank"></span>'}<span>${esc(n)}</span></li>`).join('')}</ul>`;
   } else {
     // the character the challenge is played as, then the items it starts with
     const has = new Set(SP.items || []);
     el.innerHTML = `<ul class="chal-list">${list.map(([i, n, player, start]) => `<li>
       ${headImg(PLAYER_HEADS[player] || 'ISAAC')}
       <span class="chal-text"><span>${esc(n)}</span><small>Challenge #${i}</small>${(UNLOCKS.challenges[i] || []).length ? `<span class="chal-unlock">${UNLOCKS.challenges[i].map((a) => `${unlockIcon(a, null)}<small>Unlocks: ${esc(unlockName(a))}</small>`).join('')}</span>` : ''}</span>
-      <span class="chal-items">${start.filter((id) => has.has(id)).map((id) => `<img loading="lazy" decoding="async" src="assets/items/${id}.png" width="32" height="32" alt="" title="${esc(D.items[id] || '')}">`).join('')}</span></li>`).join('')}</ul>`;
+      <span class="chal-items">${start.filter((id) => has.has(id)).map((id) => `<img loading="lazy" decoding="async" src="assets/items/${id}.webp" width="32" height="32" alt="" title="${esc(D.items[id] || '')}">`).join('')}</span></li>`).join('')}</ul>`;
   }
 }
 
@@ -474,7 +479,6 @@ addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('#drop').
 
 const sampleBuffer = () => Uint8Array.from(atob(SAMPLE), (c) => c.charCodeAt(0)).buffer;
 if (SAMPLE) addSave(sampleBuffer(), 'example', true);
-else $('#where').open = true;
 refresh();
 
 // pictures can't be dragged off the page (Firefox ignores the CSS for this)
@@ -509,6 +513,23 @@ if (unlockBox) {
   unlockBox.addEventListener('change', () => {
     showUnlocks = unlockBox.checked;
     try { localStorage.setItem(SHOW_UNLOCKS_KEY, showUnlocks ? '1' : '0'); } catch (e) { /* storage blocked */ }
-    render();
+    $('#marks').classList.toggle('show-unlocks', showUnlocks);   // only shows/hides the rows: no redraw, no blinking
   });
 }
+// The completion marks' unlock icons (~400 tiny files) are also decoded in the background once the page has
+// loaded (the hidden rows only download them), so they appear at once when the box is ticked. Kept referenced
+// so the browser holds them decoded in memory.
+const preloaded = [];
+function preloadUnlockIcons() {
+  const ids = new Set();
+  Object.values(UNLOCKS.marks.regular).forEach((marks) => Object.values(marks).forEach((a) => ids.add(a)));
+  Object.values(UNLOCKS.marks.tainted).forEach((groups) => groups.forEach(([, a]) => ids.add(a)));
+  ids.forEach((aid) => {
+    if (!(SP.unlocks || {})[aid]) return;
+    const img = new Image();
+    img.src = `assets/unlocks/${aid}.webp`;
+    if (img.decode) img.decode().catch(() => {});
+    preloaded.push(img);
+  });
+}
+window.addEventListener('load', () => (window.requestIdleCallback || setTimeout)(preloadUnlockIcons, { timeout: 3000 }));

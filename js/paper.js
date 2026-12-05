@@ -10,11 +10,11 @@
   const SCALE = 2;
   const KINDS = [
     // [selector, sheet, image]  - first match wins
-    ['.diary', 'paper', 'assets/theme/paper-tan.png'],
-    ['.paper', 'paper', 'assets/theme/paper.png'],
-    ['.tabs button[aria-selected="false"]', 'strip-white', 'assets/theme/strip-white.png'],
-    ['.tools input[type="search"]', 'strip-white', 'assets/theme/strip-white.png'],
-    ['.btn, .tabs button', 'strip', 'assets/theme/strip.png'],
+    ['.diary', 'paper', 'assets/theme/paper-tan.webp'],
+    ['.paper', 'paper', 'assets/theme/paper.webp'],
+    ['.tabs button[aria-selected="false"]', 'strip-white', 'assets/theme/strip-white.webp'],
+    ['.tools input[type="search"]', 'strip-white', 'assets/theme/strip-white.webp'],
+    ['.btn, .tabs button', 'strip', 'assets/theme/strip.webp'],
   ];
   const SELECTOR = KINDS.map((k) => k[0]).join(', ');
 
@@ -181,9 +181,23 @@
     }
     if (blood) bleed(canvas, w, h);
     el.dataset.paper = key;
-    el.style.backgroundImage = `url(${canvas.toDataURL()})`;
+    // swap the new sheet in only once the browser has decoded it; setting an undecoded image as the
+    // background blanks the box for a moment (the sheet "blinks" when a box changes size)
+    const url = await new Promise((resolve) => canvas.toBlob((b) => resolve(b ? URL.createObjectURL(b) : canvas.toDataURL())));
+    const ready = new Image();
+    ready.src = url;
+    try { await ready.decode(); } catch (e) { /* show it anyway */ }
+    if (el.dataset.paper !== key || !el.isConnected) {   // a newer paint has started meanwhile
+      if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+      return;
+    }
+    const old = el.dataset.paperUrl;
+    el.style.backgroundImage = `url(${url})`;
     el.style.backgroundSize = `${w * SCALE}px ${h * SCALE}px`;
     el.classList.add('papered');
+    el.dataset.paperUrl = url;
+    // free the previous sheet once the new one is on screen
+    if (old && old.startsWith('blob:')) requestAnimationFrame(() => requestAnimationFrame(() => URL.revokeObjectURL(old)));
   }
 
   // repaint when a box changes size, when new boxes appear, and when a tab is selected

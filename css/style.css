@@ -26,14 +26,14 @@ html { background: var(--wall); image-rendering: pixelated; }
    like the camera sliding across the wall between the game's menus */
 #wall {
   position: fixed; left: 0; right: 0; top: -20vh; height: 140vh; z-index: -1; pointer-events: none;
-  background: var(--wall) url("../assets/theme/wall.png") center / cover no-repeat;
+  background: var(--wall) url("../assets/theme/wall.webp") center / cover no-repeat;
   transform: translateY(var(--pan, 0px)); will-change: transform;
 }
 /* the fly that buzzes around the game's main menu */
 #fly {
   position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none;
   width: var(--w); height: var(--h); margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
-  background: url("../assets/theme/fly.png") 0 0 / calc(var(--w) * var(--n)) var(--h) no-repeat;
+  background: url("../assets/theme/fly.webp") 0 0 / calc(var(--w) * var(--n)) var(--h) no-repeat;
   animation: spr-play var(--d) steps(var(--n)) infinite;
 }
 body {
@@ -52,7 +52,7 @@ body {
 /* the menu vignette sits on the wall, behind the paper */
 body::before {
   content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-  background: url("../assets/theme/vignette.png") center / 100% 100% no-repeat;
+  background: url("../assets/theme/vignette.webp") center / 100% 100% no-repeat;
   image-rendering: auto;
 }
 .wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 3rem; }
@@ -178,8 +178,8 @@ section { display: flex; flex-direction: column; gap: 1rem; }
 .note-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; }
 .mark-toggle { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; font-family: var(--font-small); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); }
 .mark-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
-.mark-toggle .cb { width: 24px; height: 24px; flex: none; background: url("../assets/theme/checkbox-off.png") 0 0 / 24px 24px no-repeat; image-rendering: pixelated; }
-.mark-toggle input:checked + .cb { background-image: url("../assets/theme/checkbox-on.png"); }
+.mark-toggle .cb { width: 24px; height: 24px; flex: none; background: url("../assets/theme/checkbox-off.webp") 0 0 / 24px 24px no-repeat; image-rendering: pixelated; }
+.mark-toggle input:checked + .cb { background-image: url("../assets/theme/checkbox-on.webp"); }
 .mark-toggle input:focus-visible + .cb { outline: 2px dashed var(--focus); outline-offset: 2px; }
 /* boss list: name above a full-width bar */
 .bars li.stacked { grid-template-columns: auto minmax(0, 1fr) 2.5rem; }
@@ -189,12 +189,12 @@ section { display: flex; flex-direction: column; gap: 1rem; }
 .tallies img { image-rendering: pixelated; }
 /* the boss health bar at 2x: skull end, 1px middle repeated, right cap, red fill under the skull */
 .bossbar { position: relative; display: flex; height: 36px; min-width: 64px; }
-.bb-left { flex: none; width: 36px; position: relative; z-index: 2; background: url("../assets/theme/bossbar-left.png") 0 0 / 36px 36px no-repeat; }
-.bb-mid { flex: 1; background: url("../assets/theme/bossbar-mid.png") 0 0 / 2px 36px repeat-x; }
-.bb-right { flex: none; width: 14px; background: url("../assets/theme/bossbar-right.png") 0 0 / 14px 36px no-repeat; }
+.bb-left { flex: none; width: 36px; position: relative; z-index: 2; background: url("../assets/theme/bossbar-left.webp") 0 0 / 36px 36px no-repeat; }
+.bb-mid { flex: 1; background: url("../assets/theme/bossbar-mid.webp") 0 0 / 2px 36px repeat-x; }
+.bb-right { flex: none; width: 14px; background: url("../assets/theme/bossbar-right.webp") 0 0 / 14px 36px no-repeat; }
 /* the fill sits in the bar's dark body (2 rows in, 8 rows tall) from under the skull to the cap */
 .bb-fill { position: absolute; z-index: 1; left: 34px; top: 12px; height: 16px; width: calc((100% - 46px) * var(--f)); background: rgb(176, 24, 24); }
-.bb-fill::after { content: ""; position: absolute; right: -4px; top: 0; width: 4px; height: 16px; background: url("../assets/theme/bossbar-fill-end.png") 0 0 / 4px 16px no-repeat; }
+.bb-fill::after { content: ""; position: absolute; right: -4px; top: 0; width: 4px; height: 16px; background: url("../assets/theme/bossbar-fill-end.webp") 0 0 / 4px 16px no-repeat; }
 .bossbar, .bossbar * { image-rendering: pixelated; }
 .bars .val { text-align: right; font-variant-numeric: tabular-nums; }
 .bars li:hover .label { text-decoration: underline; text-underline-offset: 3px; }
@@ -225,7 +225,12 @@ table.marks td.c.locked img.mk { opacity: 0.06; }
 table.marks td.sum.locked { opacity: 0.7; letter-spacing: -1px; }
 table.marks td.sum { color: var(--ink-soft); padding-left: 0.2rem; min-width: 2.6rem; white-space: nowrap; font-family: var(--font-small); font-size: 12px; }
 /* "Show unlocks": icons under each mark, faded when you don't have the unlock yet */
+#marks:not(.show-unlocks) tr.unlock-row { display: none; }
 table.marks tr.unlock-row td { height: auto; padding: 0 0 6px; text-align: center; vertical-align: top; }
+/* icons sit in a box exactly one mark column wide, so ticking the box never widens a column (and the centred
+   table never shifts); the odd icon wider than 32px pokes out a pixel or two on each side */
+table.marks tr.unlock-row .u { width: 32px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
+table.marks tr.unlock-row .u .unlock-ico { margin-left: 0; margin-right: 0; }   /* centred by the box (evenly, even when wider) */
 table.marks tr.unlock-row td.grouped { background: linear-gradient(to right, var(--rule) 50%, transparent 0) center 4px / 8px 2px repeat-x; }
 table.marks tr.unlock-row td.grouped .unlock-ico { background: var(--paper); padding: 0 2px; }
 .unlock-ico { display: block; margin: 0 auto; image-rendering: pixelated; max-width: none; }
